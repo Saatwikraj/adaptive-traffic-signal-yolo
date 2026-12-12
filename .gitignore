@@ -1,0 +1,19 @@
+# Python virtual environments
+venv/
+.venv/
+env/
+
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+
+# Large media & model weights
+*.mp4
+*.avi
+*.pt
+
+# IDE / OS clutter
+.vscode/
+.DS_Store
+Thumbs.db
