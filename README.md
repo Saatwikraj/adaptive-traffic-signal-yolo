@@ -4,8 +4,8 @@ A real-time computer vision system that monitors 4 intersection lanes simultaneo
 
 ## Planned Architecture
 - `src/config.py` — Centralized timing bounds, COCO vehicle weights, and display parameters
-- `src/lane_detector.py` — Per-lane video stream ingestion and weighted YOLOv8 vehicle detection *(in progress)*
-- `src/signal_controller.py` — Adaptive green-time allocation and early-stop state machine *(upcoming)*
+- `src/lane_detector.py` — Per-lane video stream ingestion, fallback handling, and weighted YOLOv8 vehicle detection
+- `src/signal_controller.py` — Adaptive green-time allocation and early-stop state machine *(in progress)*
 - `main.py` — 2x2 real-time dashboard and simulation entry point *(upcoming)*
 
 ## Local Setup
