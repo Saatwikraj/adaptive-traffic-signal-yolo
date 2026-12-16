@@ -7,6 +7,7 @@ from src.config import (
     FRAME_HEIGHT,
     FRAME_WIDTH,
     HEAVY_VEHICLE_COLOR,
+    HUD_OVERLAY_ALPHA,
     SIGNAL_COLORS,
     STANDARD_VEHICLE_COLOR,
     VEHICLE_WEIGHTS,
@@ -97,6 +98,7 @@ class TrafficLane:
         self.vehicle_count = count
 
         self._draw_detections(frame)
+        self._draw_hud(frame)
         return frame
 
     def _draw_detections(self, frame):
@@ -117,6 +119,49 @@ class TrafficLane:
                 1,
                 cv2.LINE_AA,
             )
+
+    def _draw_hud(self, frame):
+        """Draw the active traffic signal border and a semi-transparent lane info overlay."""
+        # Signal color border around the lane frame
+        cv2.rectangle(frame, (0, 0), (FRAME_WIDTH, FRAME_HEIGHT), self.current_color, 10)
+
+        # Semi-transparent backdrop so white HUD text stays readable on bright roads
+        overlay = frame.copy()
+        cv2.rectangle(overlay, (10, 10), (235, 118), (0, 0, 0), -1)
+        cv2.addWeighted(
+            overlay, HUD_OVERLAY_ALPHA, frame, 1.0 - HUD_OVERLAY_ALPHA, 0, frame
+        )
+
+        cv2.putText(
+            frame,
+            f"LANE {self.lane_id}",
+            (22, 42),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.9,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+        cv2.putText(
+            frame,
+            f"Density: {self.traffic_score:.1f}",
+            (22, 76),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.65,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+        cv2.putText(
+            frame,
+            f"Vehicles: {self.vehicle_count}",
+            (22, 104),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (200, 200, 200),
+            1,
+            cv2.LINE_AA,
+        )
 
     def set_color(self, color_code):
         """Update active signal border color ('G', 'Y', or 'R')."""
