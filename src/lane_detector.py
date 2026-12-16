@@ -6,7 +6,9 @@ from src.config import (
     CONFIDENCE_THRESHOLD,
     FRAME_HEIGHT,
     FRAME_WIDTH,
+    HEAVY_VEHICLE_COLOR,
     SIGNAL_COLORS,
+    STANDARD_VEHICLE_COLOR,
     VEHICLE_WEIGHTS,
 )
 
@@ -93,7 +95,28 @@ class TrafficLane:
 
         self.traffic_score = score
         self.vehicle_count = count
+
+        self._draw_detections(frame)
         return frame
+
+    def _draw_detections(self, frame):
+        """Draw color-coded bounding boxes and weight labels for detected vehicles."""
+        for x1, y1, x2, y2, label, weight in self.detections:
+            color = HEAVY_VEHICLE_COLOR if weight > 1.0 else STANDARD_VEHICLE_COLOR
+            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+
+            label_text = f"{label} ({weight})"
+            text_y = max(y1 - 6, 16)  # Keep label visible near top edge
+            cv2.putText(
+                frame,
+                label_text,
+                (x1, text_y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                color,
+                1,
+                cv2.LINE_AA,
+            )
 
     def set_color(self, color_code):
         """Update active signal border color ('G', 'Y', or 'R')."""
