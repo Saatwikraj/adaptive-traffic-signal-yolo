@@ -44,3 +44,8 @@ SIGNAL_COLORS = {
     "Y": (0, 255, 255),  # Yellow
     "R": (0, 0, 255),    # Red
 }
+
+# BGR colors & transparency for vehicle boxes and HUD
+HEAVY_VEHICLE_COLOR = (0, 165, 255)   # Orange (Bus / Truck)
+STANDARD_VEHICLE_COLOR = (0, 255, 0)  # Green (Car / Motorcycle)
+HUD_OVERLAY_ALPHA = 0.55
