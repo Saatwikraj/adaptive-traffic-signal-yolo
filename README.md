@@ -1,24 +1,25 @@
-# Adaptive Traffic Signal Controller (YOLOv8 + OpenCV)
+# Adaptive Traffic Signal Controller
 
-A real-time computer vision system that monitors 4 intersection lanes simultaneously, calculates weighted vehicle density using **YOLOv8**, and dynamically adjusts traffic signal durations to reduce idle waiting times.
+A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead of fixed timers, it checks vehicle density on each lane and adjusts the green light duration in real time.
 
-## Architecture
-- `src/config.py` — Centralized timing bounds, COCO vehicle weights, and display parameters
-- `src/lane_detector.py` — Per-lane video stream ingestion, fallback handling, weighted YOLOv8 vehicle detection, and HUD overlays
-- `src/signal_controller.py` — Adaptive green-time allocation, yellow transition handling, and early-stop state machine
-- `tests/test_signal_controller.py` — Automated unit tests verifying timing clamps, lane wrap-around, and early-stop logic
-- `main.py` — 2x2 real-time dashboard and simulation entry point *(upcoming)*
+## Project Structure
+- `src/config.py`: timing limits, vehicle weights and display settings
+- `src/lane_detector.py`: reads lane video feeds, runs YOLOv8 detection and draws the lane HUD
+- `src/signal_controller.py`: handles green time calculation, yellow transitions and early switching
+- `src/dashboard.py`: combines all 4 lane feeds into a 2x2 grid with a live status banner
+- `tests/test_signal_controller.py`: unit tests for signal timing and state transitions
+- `main.py`: main entry point to run the full simulation *(coming next)*
 
-## Adaptive Signal Logic
-- **Weighted Density:** Cars (`1.0`), Motorcycles (`0.8`), Buses (`2.5`), and Trucks (`2.5`)
-- **Dynamic Green Time:** `min(max(5 + density * 1.5, 5), 20)` seconds
-- **Early-Stop Optimization:** Automatically switches to `YELLOW` after the minimum `5s` window if the active lane's density drops below `2.0`
+## How the Signal Timing Works
+- **Vehicle weights:** Cars (`1.0`), Motorcycles (`0.8`), Buses (`2.5`) and Trucks (`2.5`)
+- **Green time formula:** `min(max(5 + density * 1.5, 5), 20)` seconds
+- **Early switch:** After the minimum `5s` green window, if the active lane density drops below `2.0`, the signal switches to yellow early instead of wasting time on an empty road
 
-## Local Setup & Tests
+## Setup & Tests
 ```bash
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 
-# Run signal controller unit tests
+# Run unit tests
 python -m unittest discover -s tests -v
