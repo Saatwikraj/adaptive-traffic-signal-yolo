@@ -2,6 +2,7 @@ import time
 
 from src.config import (
     DENSITY_TIME_MULTIPLIER,
+    EARLY_STOP_DENSITY_THRESHOLD,
     MAX_GREEN_TIME,
     MIN_GREEN_TIME,
     YELLOW_TIME,
@@ -35,15 +36,27 @@ class SignalController:
         active_duration = self.green_duration if self.state == "GREEN" else YELLOW_TIME
         return max(0, int(active_duration - elapsed))
 
+    def get_status_text(self):
+        """Return a formatted status string for the live dashboard banner."""
+        remaining = self.get_time_remaining()
+        return f"ACTIVE: LANE {self.current_lane + 1} ({self.state}) | TIME LEFT: {remaining}s"
+
     def update(self, traffic_densities):
-        """Advance the signal state machine based on elapsed phase time."""
+        """Evaluate elapsed time and lane density to advance the signal state machine."""
         elapsed = time.time() - self.start_time
 
         if self.state == "GREEN":
-            if elapsed >= self.green_duration:
+            time_up = elapsed >= self.green_duration
+            early_stop = (
+                elapsed >= MIN_GREEN_TIME
+                and traffic_densities[self.current_lane] < EARLY_STOP_DENSITY_THRESHOLD
+            )
+
+            if time_up or early_stop:
                 self.state = "YELLOW"
                 self.start_time = time.time()
-                print(f"[SIGNAL] Lane {self.current_lane + 1} -> YELLOW (timer expired)")
+                reason = "early stop (low traffic)" if early_stop and not time_up else "timer expired"
+                print(f"[SIGNAL] Lane {self.current_lane + 1} -> YELLOW ({reason})")
 
         elif self.state == "YELLOW":
             if elapsed >= YELLOW_TIME:
