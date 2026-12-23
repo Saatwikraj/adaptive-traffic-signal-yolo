@@ -7,7 +7,7 @@ A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead
 - `src/config.py`: timing limits, vehicle weights and display settings
 - `src/lane_detector.py`: reads lane video feeds, runs YOLOv8 detection and draws the lane HUD
 - `src/signal_controller.py`: handles green time calculation, yellow transitions and early switching
-- `src/dashboard.py`: combines all 4 lane feeds into a 2x2 grid with a live status banner
+- `src/dashboard.py`: combines all 4 lane feeds into a 2x2 grid with a dedicated top status bar
 - `tests/test_signal_controller.py`: unit tests for signal timing and state transitions
 - `assets/`: folder for the 4 local lane video clips (ignored by Git)
 
@@ -23,3 +23,26 @@ A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
+```
+
+2. Place your 4 video clips inside `assets/` as `lane1.mp4`, `lane2.mp4`, `lane3.mp4` and `lane4.mp4`.
+
+3. Run the simulation:
+```bash
+python main.py
+```
+
+Optional custom arguments:
+```bash
+python main.py --model yolov8n.pt --videos assets/lane1.mp4 assets/lane2.mp4 assets/lane3.mp4 assets/lane4.mp4
+```
+
+### Keyboard Controls
+- `p`: pause or resume the live feed
+- `s`: save a PNG snapshot of the current 2x2 dashboard
+- `q`: exit the simulation
+
+## Running Tests
+```bash
+python -m unittest discover -s tests -v
+```
