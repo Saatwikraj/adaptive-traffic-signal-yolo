@@ -1,11 +1,13 @@
 import cv2
 import numpy as np
 
-from src.config import DISPLAY_HEIGHT, DISPLAY_WIDTH, HUD_OVERLAY_ALPHA
+from src.config import DISPLAY_HEIGHT, DISPLAY_WIDTH
+
+HEADER_HEIGHT = 56
 
 
 def build_dashboard(frames, status_text):
-    """Arrange 4 lane frames into a 2x2 grid and draw the active signal banner."""
+    """Arrange 4 lane frames into a 2x2 grid below a dedicated status header."""
     if len(frames) != 4:
         raise ValueError(f"Expected 4 lane frames, got {len(frames)}")
 
@@ -13,42 +15,57 @@ def build_dashboard(frames, status_text):
     bottom_row = np.hstack((frames[2], frames[3]))
     grid = np.vstack((top_row, bottom_row))
 
-    if grid.shape[1] != DISPLAY_WIDTH or grid.shape[0] != DISPLAY_HEIGHT:
-        grid = cv2.resize(grid, (DISPLAY_WIDTH, DISPLAY_HEIGHT))
+    grid_height = DISPLAY_HEIGHT - HEADER_HEIGHT
+    grid = cv2.resize(grid, (DISPLAY_WIDTH, grid_height))
 
-    _draw_status_banner(grid, status_text)
-    return grid
+    header = _build_status_header(DISPLAY_WIDTH, HEADER_HEIGHT, status_text)
+    return np.vstack((header, grid))
 
 
-def _draw_status_banner(canvas, status_text):
-    """Draw a centered top banner showing the active lane and countdown."""
-    (text_w, text_h), _ = cv2.getTextSize(
-        status_text, cv2.FONT_HERSHEY_SIMPLEX, 0.72, 2
-    )
-    banner_width = max(620, text_w + 48)
-    banner_height = 46
-    x1 = (DISPLAY_WIDTH - banner_width) // 2
-    y1 = 12
-    x2 = x1 + banner_width
-    y2 = y1 + banner_height
+def _build_status_header(width, height, status_text):
+    """Build a dedicated top bar so the active signal status never overlaps lane HUDs."""
+    header = np.full((height, width, 3), (24, 24, 24), dtype=np.uint8)
+    cv2.line(header, (0, height - 1), (width, height - 1), (80, 80, 80), 2)
 
-    overlay = canvas.copy()
-    cv2.rectangle(overlay, (x1, y1), (x2, y2), (0, 0, 0), -1)
-    cv2.addWeighted(
-        overlay, HUD_OVERLAY_ALPHA, canvas, 1.0 - HUD_OVERLAY_ALPHA, 0, canvas
-    )
-    cv2.rectangle(canvas, (x1, y1), (x2, y2), (255, 255, 255), 1)
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    font_scale = 0.75
+    thickness = 2
+    (text_w, text_h), _ = cv2.getTextSize(status_text, font, font_scale, thickness)
 
-    text_x = x1 + (banner_width - text_w) // 2
-    text_y = y1 + (banner_height + text_h) // 2
+    dot_radius = 8
+    dot_gap = 14
+    total_w = (dot_radius * 2) + dot_gap + text_w
 
-    cv2.putText(
-        canvas,
-        status_text,
-        (text_x, text_y),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.72,
-        (255, 255, 255),
-        2,
+    start_x = max(16, (width - total_w) // 2)
+    center_y = height // 2
+
+    if "(GREEN)" in status_text:
+        dot_color = (0, 255, 0)
+    elif "(YELLOW)" in status_text:
+        dot_color = (0, 255, 255)
+    else:
+        dot_color = (0, 0, 255)
+
+    cv2.circle(
+        header,
+        (start_x + dot_radius, center_y),
+        dot_radius,
+        dot_color,
+        -1,
         cv2.LINE_AA,
     )
+
+    text_x = start_x + (dot_radius * 2) + dot_gap
+    text_y = (height + text_h) // 2
+    cv2.putText(
+        header,
+        status_text,
+        (text_x, text_y),
+        font,
+        font_scale,
+        (255, 255, 255),
+        thickness,
+        cv2.LINE_AA,
+    )
+
+    return header
