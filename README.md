@@ -3,23 +3,23 @@
 A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead of fixed timers, it checks vehicle density on each lane and adjusts the green light duration in real time.
 
 ## Project Structure
+- `main.py`: main entry point with CLI options and live keyboard controls
 - `src/config.py`: timing limits, vehicle weights and display settings
 - `src/lane_detector.py`: reads lane video feeds, runs YOLOv8 detection and draws the lane HUD
 - `src/signal_controller.py`: handles green time calculation, yellow transitions and early switching
 - `src/dashboard.py`: combines all 4 lane feeds into a 2x2 grid with a live status banner
 - `tests/test_signal_controller.py`: unit tests for signal timing and state transitions
-- `main.py`: main entry point to run the full simulation *(coming next)*
+- `assets/`: folder for the 4 local lane video clips (ignored by Git)
 
 ## How the Signal Timing Works
 - **Vehicle weights:** Cars (`1.0`), Motorcycles (`0.8`), Buses (`2.5`) and Trucks (`2.5`)
 - **Green time formula:** `min(max(5 + density * 1.5, 5), 20)` seconds
 - **Early switch:** After the minimum `5s` green window, if the active lane density drops below `2.0`, the signal switches to yellow early instead of wasting time on an empty road
 
-## Setup & Tests
+## Setup & Usage
+
+1. Create a virtual environment and install dependencies:
 ```bash
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
-
-# Run unit tests
-python -m unittest discover -s tests -v
