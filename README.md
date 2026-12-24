@@ -2,23 +2,37 @@
 
 A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead of fixed timers, it checks vehicle density on each lane and adjusts the green light duration in real time.
 
-![Live 4-lane adaptive traffic signal dashboard](docs/demo.png)
+![Live 4-lane adaptive traffic signal dashboard during green phase](docs/demo.png)
 
 ## Project Structure
 - `main.py`: main entry point with CLI options and live keyboard controls
-- `src/config.py`: timing limits, vehicle weights and display settings
-- `src/lane_detector.py`: reads lane video feeds, runs YOLOv8 detection and draws the lane HUD
+- `src/config.py`: timing limits, vehicle weights, confidence thresholds and display settings
+- `src/lane_detector.py`: handles lane video capture, staggered YOLOv8 inference and HUD rendering
 - `src/signal_controller.py`: handles green time calculation, yellow transitions and early switching
 - `src/dashboard.py`: combines all 4 lane feeds into a 2x2 grid with a dedicated top status bar
 - `tests/test_signal_controller.py`: unit tests for signal timing and state transitions
 - `tests/test_dashboard.py`: unit tests for grid layout and header status colors
-- `docs/demo.png`: screenshot of the live simulation dashboard
+- `docs/`: screenshots showing the green and yellow signal states
 - `assets/`: folder for the 4 local lane video clips (ignored by Git)
 
 ## How the Signal Timing Works
 - **Vehicle weights:** Cars (`1.0`), Motorcycles (`0.8`), Buses (`2.5`) and Trucks (`2.5`)
 - **Green time formula:** `min(max(5 + density * 1.5, 5), 20)` seconds
 - **Early switch:** After the minimum `5s` green window, if the active lane density drops below `2.0`, the signal switches to yellow early instead of wasting time on an empty road
+
+### Yellow Phase Transition
+Before switching to the next lane, the active lane enters a `3s` yellow transition with matching border and header indicators:
+
+![Adaptive traffic signal dashboard during yellow phase transition](docs/demo_yellow.png)
+
+## Performance & Detection Choices
+- Runs staggered YOLOv8 inference (`yolov8n.pt` every 3rd frame per lane) so 4 simultaneous video feeds stay smooth on a laptop CPU
+- Enables class-agnostic NMS with stricter confidence thresholds for heavy vehicles (`0.65`) than cars and motorcycles (`0.40`)
+- Ignores the top 20% horizon strip and tiny distant boxes below `180` square pixels to cut down on off-road false positives
+
+## Known Limitations
+- Pretrained COCO weights cover car, motorcycle, bus, train and truck classes but do not include dedicated ambulance or van classes, so commercial vans or emergency vehicles may be labeled as trucks or cars.
+- Future improvements include custom polygon lane masks and fine-tuned weights for emergency vehicle priority.
 
 ## Setup & Usage
 
@@ -36,9 +50,9 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Optional custom arguments:
+Optional custom arguments (for example, `yolov8s.pt` if you have a GPU):
 ```bash
-python main.py --model yolov8n.pt --videos assets/lane1.mp4 assets/lane2.mp4 assets/lane3.mp4 assets/lane4.mp4
+python main.py --model yolov8s.pt --videos assets/lane1.mp4 assets/lane2.mp4 assets/lane3.mp4 assets/lane4.mp4
 ```
 
 ### Keyboard Controls
