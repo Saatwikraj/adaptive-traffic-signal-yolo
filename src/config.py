@@ -12,16 +12,15 @@ VIDEO_FILES = [
 
 # YOLOv8 model & performance settings
 MODEL_PATH = "yolov8n.pt"
-CONFIDENCE_THRESHOLD = 0.45
-DETECTION_CONF_FLOOR = 0.35   # Low floor so agnostic NMS suppresses weaker duplicate labels
+CONFIDENCE_THRESHOLD = 0.40
+DETECTION_CONF_FLOOR = 0.30   # Low floor so agnostic NMS suppresses weaker duplicate labels
 NMS_IOU_THRESHOLD = 0.50
 INFERENCE_IMAGE_SIZE = 640
-DETECT_EVERY_N_FRAMES = 3     # Run staggered inference every Nth frame for smooth CPU playback
+DETECT_EVERY_N_FRAMES = 3     # Staggered inference keeps 4-lane CPU playback smooth
 
 # Detection filtering (applied on 640x360 lane display scale)
-ROI_TOP_RATIO = 0.22          # Ignore top horizon/off-road strip (top 22% of frame)
-MIN_BOX_AREA = 350            # Ignore tiny distant horizon detections (px^2)
-MIN_LABEL_BOX_WIDTH = 40      # Only render text tags on boxes wide enough to stay readable
+ROI_TOP_RATIO = 0.20          # Ignore top 20% horizon/off-road rail strip
+MIN_BOX_AREA = 180            # Ignore tiny distant horizon noise (px^2)
 
 # Display & frame dimensions
 FRAME_WIDTH = 640
@@ -47,10 +46,10 @@ VEHICLE_WEIGHTS = {
     7: 2.5,  # Truck (counts as 2.5 cars)
 }
 
-# Higher confidence bar for heavy vehicles cuts down on rail/van misclassifications
+# Stricter bar for heavy vehicles cuts down on off-road/van misclassifications
 CLASS_CONFIDENCE_THRESHOLDS = {
-    2: 0.45,  # Car
-    3: 0.45,  # Motorcycle
+    2: 0.40,  # Car
+    3: 0.40,  # Motorcycle
     5: 0.65,  # Bus
     7: 0.65,  # Truck
 }

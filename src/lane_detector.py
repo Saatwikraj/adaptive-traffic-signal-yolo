@@ -13,7 +13,6 @@ from src.config import (
     HUD_OVERLAY_ALPHA,
     INFERENCE_IMAGE_SIZE,
     MIN_BOX_AREA,
-    MIN_LABEL_BOX_WIDTH,
     NMS_IOU_THRESHOLD,
     ROI_TOP_RATIO,
     SIGNAL_COLORS,
@@ -123,7 +122,7 @@ class TrafficLane:
                 score += weight
 
                 label = self.model.names[cls]
-                detections.append((x1, y1, x2, y2, label, weight, conf))
+                detections.append((x1, y1, x2, y2, label, weight))
 
         self.detections = detections
         self.traffic_score = score
@@ -154,38 +153,42 @@ class TrafficLane:
         return frame
 
     def _draw_detections(self, frame):
-        """Draw clean bounding boxes and subtle dark tags for readable vehicles."""
+        """Draw bounding boxes and compact weight tags on every detected vehicle."""
         font = cv2.FONT_HERSHEY_SIMPLEX
-        font_scale = 0.38
+        font_scale = 0.36
         thickness = 1
 
-        for x1, y1, x2, y2, label, weight, conf in self.detections:
+        # Draw smaller distant vehicles first so foreground cars stay sharp on top
+        ordered = sorted(
+            self.detections,
+            key=lambda d: (d[2] - d[0]) * (d[3] - d[1]),
+        )
+
+        for x1, y1, x2, y2, label, weight in ordered:
             color = HEAVY_VEHICLE_COLOR if weight > 1.0 else STANDARD_VEHICLE_COLOR
-            box_w = x2 - x1
-            box_thickness = 2 if box_w >= MIN_LABEL_BOX_WIDTH else 1
-            cv2.rectangle(frame, (x1, y1), (x2, y2), color, box_thickness)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
 
-            if box_w < MIN_LABEL_BOX_WIDTH:
-                continue
-
-            label_text = f"{label} {conf:.2f}"
+            label_text = f"{label} ({weight})"
             (text_w, text_h), baseline = cv2.getTextSize(
                 label_text, font, font_scale, thickness
             )
 
-            pill_w = text_w + 8
-            pill_h = text_h + baseline + 4
+            tag_w = text_w + 6
+            tag_h = text_h + baseline + 2
 
-            pill_x1 = max(8, min(x1, FRAME_WIDTH - pill_w - 8))
-            pill_y1 = y1 - pill_h - 1 if (y1 - pill_h - 1) >= 8 else y1 + 2
-            pill_x2 = pill_x1 + pill_w
-            pill_y2 = pill_y1 + pill_h
+            tag_x1 = max(8, min(x1, FRAME_WIDTH - tag_w - 8))
+            if y1 - tag_h - 1 >= 8:
+                tag_y1 = y1 - tag_h - 1
+            else:
+                tag_y1 = min(y1 + 2, FRAME_HEIGHT - tag_h - 8)
+            tag_x2 = tag_x1 + tag_w
+            tag_y2 = tag_y1 + tag_h
 
-            cv2.rectangle(frame, (pill_x1, pill_y1), (pill_x2, pill_y2), (18, 18, 18), -1)
+            cv2.rectangle(frame, (tag_x1, tag_y1), (tag_x2, tag_y2), (18, 18, 18), -1)
             cv2.putText(
                 frame,
                 label_text,
-                (pill_x1 + 4, pill_y2 - baseline - 2),
+                (tag_x1 + 3, tag_y2 - baseline - 1),
                 font,
                 font_scale,
                 color,
