@@ -1,19 +1,25 @@
-# Python virtual environments
+# Virtual environment
 venv/
-.venv/
 env/
+.venv/
 
-# Python cache files
+# Python cache
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*$py.class
 
-# Large media & model weights
+# Heavy media and model weights
 *.mp4
 *.avi
+*.mov
 *.pt
+*.pth
 
-# IDE / OS clutter
-.vscode/
+# Local runtime snapshots (curated images live in docs/)
+snapshots/
+
+# OS and editor files
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
