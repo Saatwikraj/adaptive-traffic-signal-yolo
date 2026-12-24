@@ -2,6 +2,8 @@
 
 A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead of fixed timers, it checks vehicle density on each lane and adjusts the green light duration in real time.
 
+## Live Demo
+
 ![Live 4-lane adaptive traffic signal dashboard during green phase](docs/demo.png)
 
 ## Project Structure
@@ -10,6 +12,7 @@ A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead
 - `src/lane_detector.py`: handles lane video capture, staggered YOLOv8 inference and HUD rendering
 - `src/signal_controller.py`: handles green time calculation, yellow transitions and early switching
 - `src/dashboard.py`: combines all 4 lane feeds into a 2x2 grid with a dedicated top status bar
+- `scripts/download_samples.py`: downloads the 4 sample lane videos from the GitHub release
 - `tests/test_signal_controller.py`: unit tests for signal timing and state transitions
 - `tests/test_dashboard.py`: unit tests for grid layout and header status colors
 - `docs/`: screenshots showing the green and yellow signal states
@@ -36,14 +39,20 @@ Before switching to the next lane, the active lane enters a `3s` yellow transiti
 
 ## Setup & Usage
 
-1. Create a virtual environment and install dependencies:
+1. Clone the repository and install dependencies:
 ```bash
+git clone [https://github.com/Saatwikraj/adaptive-traffic-signal-yolo.git](https://github.com/Saatwikraj/adaptive-traffic-signal-yolo.git)
+cd adaptive-traffic-signal-yolo
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-2. Place your 4 video clips inside `assets/` as `lane1.mp4`, `lane2.mp4`, `lane3.mp4` and `lane4.mp4`.
+2. Download the 4 sample traffic videos into `assets/`:
+```bash
+python scripts/download_samples.py
+```
+*(You can also download `sample_videos.zip` manually from the [v1.0.0 Release](https://github.com/Saatwikraj/adaptive-traffic-signal-yolo/releases/tag/v1.0.0) or drop in your own `lane1.mp4` through `lane4.mp4` clips.)*
 
 3. Run the simulation:
 ```bash
