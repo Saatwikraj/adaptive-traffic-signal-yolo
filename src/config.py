@@ -10,13 +10,18 @@ VIDEO_FILES = [
     "assets/lane4.mp4",
 ]
 
-# YOLOv8 model settings (use --model yolov8m.pt for even higher accuracy)
-MODEL_PATH = "yolov8s.pt"
+# YOLOv8 model & performance settings
+MODEL_PATH = "yolov8n.pt"
 CONFIDENCE_THRESHOLD = 0.45
-DETECTION_CONF_FLOOR = 0.30   # Low floor so agnostic NMS can suppress weaker duplicate labels
+DETECTION_CONF_FLOOR = 0.35   # Low floor so agnostic NMS suppresses weaker duplicate labels
 NMS_IOU_THRESHOLD = 0.50
 INFERENCE_IMAGE_SIZE = 640
-MIN_BOX_AREA = 180            # Ignore tiny distant horizon detections (px^2 on display scale)
+DETECT_EVERY_N_FRAMES = 3     # Run staggered inference every Nth frame for smooth CPU playback
+
+# Detection filtering (applied on 640x360 lane display scale)
+ROI_TOP_RATIO = 0.22          # Ignore top horizon/off-road strip (top 22% of frame)
+MIN_BOX_AREA = 350            # Ignore tiny distant horizon detections (px^2)
+MIN_LABEL_BOX_WIDTH = 40      # Only render text tags on boxes wide enough to stay readable
 
 # Display & frame dimensions
 FRAME_WIDTH = 640
@@ -60,4 +65,4 @@ SIGNAL_COLORS = {
 # BGR colors & transparency for vehicle boxes and HUD
 HEAVY_VEHICLE_COLOR = (0, 165, 255)   # Orange (Bus / Truck)
 STANDARD_VEHICLE_COLOR = (0, 255, 0)  # Green (Car / Motorcycle)
-HUD_OVERLAY_ALPHA = 0.68
+HUD_OVERLAY_ALPHA = 0.65
