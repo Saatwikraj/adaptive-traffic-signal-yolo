@@ -2,6 +2,8 @@
 
 A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead of fixed timers, it checks vehicle density on each lane and adjusts the green light duration in real time.
 
+![Live 4-lane adaptive traffic signal dashboard](docs/demo.png)
+
 ## Project Structure
 - `main.py`: main entry point with CLI options and live keyboard controls
 - `src/config.py`: timing limits, vehicle weights and display settings
@@ -9,6 +11,8 @@ A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead
 - `src/signal_controller.py`: handles green time calculation, yellow transitions and early switching
 - `src/dashboard.py`: combines all 4 lane feeds into a 2x2 grid with a dedicated top status bar
 - `tests/test_signal_controller.py`: unit tests for signal timing and state transitions
+- `tests/test_dashboard.py`: unit tests for grid layout and header status colors
+- `docs/demo.png`: screenshot of the live simulation dashboard
 - `assets/`: folder for the 4 local lane video clips (ignored by Git)
 
 ## How the Signal Timing Works
@@ -46,3 +50,6 @@ python main.py --model yolov8n.pt --videos assets/lane1.mp4 assets/lane2.mp4 ass
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## License
+Released under the [MIT License](LICENSE).
