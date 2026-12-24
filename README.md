@@ -4,7 +4,7 @@ A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead
 
 ## Live Demo
 
-![Live 4-lane adaptive traffic signal dashboard during green phase](docs/demo.png)
+https://github.com/user-attachments/assets/cffed0f5-3ece-4091-a11c-9916b3c23a9a
 
 ## Project Structure
 - `main.py`: main entry point with CLI options and live keyboard controls
