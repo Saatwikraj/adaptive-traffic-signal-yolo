@@ -10,9 +10,13 @@ VIDEO_FILES = [
     "assets/lane4.mp4",
 ]
 
-# YOLOv8 model settings
-MODEL_PATH = "yolov8n.pt"
-CONFIDENCE_THRESHOLD = 0.4
+# YOLOv8 model settings (use --model yolov8m.pt for even higher accuracy)
+MODEL_PATH = "yolov8s.pt"
+CONFIDENCE_THRESHOLD = 0.45
+DETECTION_CONF_FLOOR = 0.30   # Low floor so agnostic NMS can suppress weaker duplicate labels
+NMS_IOU_THRESHOLD = 0.50
+INFERENCE_IMAGE_SIZE = 640
+MIN_BOX_AREA = 180            # Ignore tiny distant horizon detections (px^2 on display scale)
 
 # Display & frame dimensions
 FRAME_WIDTH = 640
@@ -38,6 +42,14 @@ VEHICLE_WEIGHTS = {
     7: 2.5,  # Truck (counts as 2.5 cars)
 }
 
+# Higher confidence bar for heavy vehicles cuts down on rail/van misclassifications
+CLASS_CONFIDENCE_THRESHOLDS = {
+    2: 0.45,  # Car
+    3: 0.45,  # Motorcycle
+    5: 0.65,  # Bus
+    7: 0.65,  # Truck
+}
+
 # BGR colors for OpenCV signal borders
 SIGNAL_COLORS = {
     "G": (0, 255, 0),    # Green
@@ -48,4 +60,4 @@ SIGNAL_COLORS = {
 # BGR colors & transparency for vehicle boxes and HUD
 HEAVY_VEHICLE_COLOR = (0, 165, 255)   # Orange (Bus / Truck)
 STANDARD_VEHICLE_COLOR = (0, 255, 0)  # Green (Car / Motorcycle)
-HUD_OVERLAY_ALPHA = 0.55
+HUD_OVERLAY_ALPHA = 0.68
