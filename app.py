@@ -1,14 +1,32 @@
 import os
-import time
 
+import cv2
+import numpy as np
 import streamlit as st
 from ultralytics import YOLO
 
 from scripts.download_samples import download_sample_videos
-from src.config import MODEL_PATH, VIDEO_FILES
+from src.config import (
+    CLASS_CONFIDENCE_THRESHOLDS,
+    CONFIDENCE_THRESHOLD,
+    DENSITY_TIME_MULTIPLIER,
+    DETECTION_CONF_FLOOR,
+    EARLY_STOP_DENSITY_THRESHOLD,
+    HEAVY_VEHICLE_COLOR,
+    INFERENCE_IMAGE_SIZE,
+    MAX_GREEN_TIME,
+    MIN_BOX_AREA,
+    MIN_GREEN_TIME,
+    MODEL_PATH,
+    NMS_IOU_THRESHOLD,
+    ROI_TOP_RATIO,
+    STANDARD_VEHICLE_COLOR,
+    VEHICLE_WEIGHTS,
+    VIDEO_FILES,
+    YELLOW_TIME,
+)
 from src.dashboard import build_dashboard
 from src.lane_detector import TrafficLane
-from src.signal_controller import SignalController
 
 st.set_page_config(
     page_title="Adaptive Traffic Signal AI",
@@ -16,9 +34,15 @@ st.set_page_config(
 )
 
 
+def calculate_green_time(density):
+    """Compute allocated green light duration using the adaptive density formula."""
+    duration = MIN_GREEN_TIME + (density * DENSITY_TIME_MULTIPLIER)
+    return round(min(max(duration, MIN_GREEN_TIME), MAX_GREEN_TIME), 1)
+
+
 @st.cache_resource
 def load_model(model_path):
-    """Load and cache the YOLOv8 weights once across sessions."""
+    """Load and cache YOLOv8 weights once across browser sessions."""
     return YOLO(model_path)
 
 
@@ -28,100 +52,203 @@ def ensure_sample_videos():
     return download_sample_videos(assets_dir="assets", force=False)
 
 
-def main():
-    st.title("Adaptive Traffic Signal Controller")
-    st.caption(
-        "Real-time 4-lane YOLOv8 traffic density detection with dynamic green-light allocation."
-    )
-
-    with st.sidebar:
-        st.header("Simulation Controls")
-        run_sim = st.toggle("Run live simulation", value=False)
-        max_frames = st.slider(
-            "Frames per run",
-            min_value=50,
-            max_value=400,
-            value=150,
-            step=50,
-            help="Limits each browser run so free cloud CPUs stay responsive.",
-        )
-        st.divider()
-        st.markdown(
-            "**How timing works**\n"
-            "- Cars `1.0`, Motorcycles `0.8`, Buses/Trucks `2.5`\n"
-            "- Green time: `5s` to `20s` based on density\n"
-            "- Early switch if active lane density drops below `2.0`"
-        )
-        st.info(
-            "Cloud CPUs run slower than local hardware. Run `python main.py` "
-            "locally for full-speed desktop playback."
-        )
-
-    if not run_sim:
-        if os.path.exists("docs/demo.png"):
-            st.image("docs/demo.png", width="stretch")
-        st.info(
-            "Toggle **Run live simulation** in the left sidebar to start the "
-            "live 4-lane YOLOv8 dashboard."
-        )
-        return
-
-    with st.spinner("Checking sample traffic videos..."):
-        ready = ensure_sample_videos()
-    if not ready:
-        st.error(
-            "Could not prepare the 4 sample videos. Check the v1.0.0 GitHub release assets."
-        )
-        return
-
-    with st.spinner(f"Loading YOLOv8 model ({MODEL_PATH})..."):
-        model = load_model(MODEL_PATH)
-
-    metric_cols = st.columns(4)
-    metric_slots = [col.empty() for col in metric_cols]
-    frame_slot = st.empty()
-    progress_bar = st.progress(0)
-
+def analyze_four_lanes(active_lane_idx, phase="GREEN"):
+    """Sample 1 fresh frame from each of the 4 lanes and run live YOLOv8 inference."""
+    model = load_model(MODEL_PATH)
     lanes = [TrafficLane(i + 1, path, model) for i, path in enumerate(VIDEO_FILES)]
-    controller = SignalController(num_lanes=len(lanes))
 
     try:
-        for step in range(max_frames):
-            frames = []
-            densities = []
+        frames = []
+        lane_stats = []
 
-            for i, lane in enumerate(lanes):
-                lane.set_color(controller.get_lane_color(i))
-                frame = lane.process_frame()
-                frames.append(frame)
-                densities.append(lane.traffic_score)
+        for i, lane in enumerate(lanes):
+            if i == active_lane_idx:
+                color_code = "Y" if phase == "YELLOW" else "G"
+            else:
+                color_code = "R"
 
-                state_label = {
-                    "G": "GREEN",
-                    "Y": "YELLOW",
-                    "R": "RED",
-                }.get(controller.get_lane_color(i), "RED")
+            lane.set_color(color_code)
+            frame = lane.process_frame()
+            frames.append(frame)
 
-                metric_slots[i].metric(
-                    label=f"Lane {i + 1} ({state_label})",
-                    value=f"{lane.traffic_score:.1f}",
-                    delta=f"{lane.vehicle_count} vehicles",
-                    delta_color="off",
-                )
+            lane_stats.append(
+                {
+                    "lane_id": i + 1,
+                    "density": lane.traffic_score,
+                    "vehicles": lane.vehicle_count,
+                    "green_time": calculate_green_time(lane.traffic_score),
+                    "state": {"G": "GREEN", "Y": "YELLOW", "R": "RED"}[color_code],
+                }
+            )
 
-            controller.update(densities)
-            dashboard = build_dashboard(frames, controller.get_status_text())
-            frame_slot.image(dashboard, channels="BGR", width="stretch")
-            progress_bar.progress((step + 1) / max_frames)
-            time.sleep(0.01)
-
-        st.success(
-            "Demo cycle complete. Toggle **Run live simulation** off and on to run another cycle."
+        active_stat = lane_stats[active_lane_idx]
+        timer_val = YELLOW_TIME if phase == "YELLOW" else int(round(active_stat["green_time"]))
+        status_text = (
+            f"ACTIVE: LANE {active_lane_idx + 1} ({phase}) | TIME LEFT: {timer_val}s"
         )
+        dashboard = build_dashboard(frames, status_text)
+        return dashboard, lane_stats, active_lane_idx, phase
     finally:
         for lane in lanes:
             lane.release()
 
 
-if __name__ == "__main__":
-    main()
+def analyze_uploaded_image(image_bgr, model, apply_horizon_roi=False):
+    """Run weighted YOLOv8 vehicle detection on a user-uploaded traffic image."""
+    orig_h, orig_w = image_bgr.shape[:2]
+    target_w = 960
+    scale = target_w / orig_w
+    resized_h = max(1, int(orig_h * scale))
+    frame = cv2.resize(image_bgr, (target_w, resized_h))
+
+    results = model(
+        frame,
+        conf=DETECTION_CONF_FLOOR,
+        iou=NMS_IOU_THRESHOLD,
+        imgsz=INFERENCE_IMAGE_SIZE,
+        agnostic_nms=True,
+        verbose=False,
+    )
+
+    roi_top_y = int(resized_h * ROI_TOP_RATIO)
+    detections = []
+    breakdown = {"car": 0, "motorcycle": 0, "bus": 0, "truck": 0}
+    score = 0.0
+    count = 0
+
+    for r in results:
+        for box in r.boxes:
+            cls = int(box.cls[0])
+            conf = float(box.conf[0])
+
+            if cls not in VEHICLE_WEIGHTS:
+                continue
+
+            min_conf = CLASS_CONFIDENCE_THRESHOLDS.get(cls, CONFIDENCE_THRESHOLD)
+            if conf < min_conf:
+                continue
+
+            x1, y1, x2, y2 = map(int, box.xyxy[0])
+            x1 = max(0, min(target_w - 1, x1))
+            y1 = max(0, min(resized_h - 1, y1))
+            x2 = max(0, min(target_w - 1, x2))
+            y2 = max(0, min(resized_h - 1, y2))
+
+            if apply_horizon_roi and ((y1 + y2) // 2) < roi_top_y:
+                continue
+
+            if (x2 - x1) * (y2 - y1) < MIN_BOX_AREA:
+                continue
+
+            label = model.names[cls]
+            weight = VEHICLE_WEIGHTS[cls]
+            count += 1
+            score += weight
+            if label in breakdown:
+                breakdown[label] += 1
+            detections.append((x1, y1, x2, y2, label, weight))
+
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    font_scale = 0.45
+    thickness = 1
+
+    ordered = sorted(detections, key=lambda d: (d[2] - d[0]) * (d[3] - d[1]))
+    for x1, y1, x2, y2, label, weight in ordered:
+        color = HEAVY_VEHICLE_COLOR if weight > 1.0 else STANDARD_VEHICLE_COLOR
+        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+
+        label_text = f"{label} ({weight})"
+        (text_w, text_h), baseline = cv2.getTextSize(
+            label_text, font, font_scale, thickness
+        )
+        tag_w = text_w + 8
+        tag_h = text_h + baseline + 4
+
+        tag_x1 = max(4, min(x1, target_w - tag_w - 4))
+        tag_y1 = y1 - tag_h - 1 if (y1 - tag_h - 1) >= 4 else min(y1 + 2, resized_h - tag_h - 4)
+
+        cv2.rectangle(frame, (tag_x1, tag_y1), (tag_x1 + tag_w, tag_y1 + tag_h), (18, 18, 18), -1)
+        cv2.putText(
+            frame,
+            label_text,
+            (tag_x1 + 4, tag_y1 + tag_h - baseline - 2),
+            font,
+            font_scale,
+            color,
+            thickness,
+            cv2.LINE_AA,
+        )
+
+    return frame, round(score, 1), count, breakdown
+
+
+def main():
+    st.title("Adaptive Traffic Signal Controller")
+    st.caption(
+        "4-lane YOLOv8 traffic density analysis and dynamic signal timing allocation."
+    )
+
+    if "next_lane" not in st.session_state:
+        st.session_state.next_lane = 0
+    if "live_result" not in st.session_state:
+        st.session_state.live_result = None
+
+    tab_live, tab_upload, tab_logic = st.tabs(
+        [
+            "Live 4-Lane Analyzer",
+            "Test Your Own Road Photo",
+            "Timing Formula & Reference",
+        ]
+    )
+
+    with tab_live:
+        st.write(
+            "Sample 4 live frames from the highway feeds and run YOLOv8 + adaptive signal "
+            "timing directly in the browser without video streaming lag."
+        )
+
+        btn_col1, btn_col2, _ = st.columns([2, 2, 3])
+        run_green = btn_col1.button(
+            "Analyze Live 4-Lane Snapshot",
+            type="primary",
+            width="stretch",
+        )
+        run_yellow = btn_col2.button(
+            "Simulate Yellow Transition",
+            width="stretch",
+        )
+
+        if run_green or run_yellow:
+            with st.spinner("Preparing sample clips and running YOLOv8 across 4 lanes..."):
+                ready = ensure_sample_videos()
+                if not ready:
+                    st.error(
+                        "Could not download sample videos from the v1.0.0 GitHub release."
+                    )
+                else:
+                    phase = "YELLOW" if run_yellow else "GREEN"
+                    active_idx = st.session_state.next_lane
+                    st.session_state.live_result = analyze_four_lanes(active_idx, phase)
+                    st.session_state.next_lane = (active_idx + 1) % 4
+
+        if st.session_state.live_result is not None:
+            dashboard, lane_stats, active_idx, phase = st.session_state.live_result
+
+            cols = st.columns(4)
+            for col, stat in zip(cols, lane_stats):
+                col.metric(
+                    label=f"Lane {stat['lane_id']} ({stat['state']})",
+                    value=f"{stat['density']:.1f} density",
+                    delta=f"{stat['vehicles']} vehicles | {stat['green_time']}s green",
+                    delta_color="off",
+                )
+
+            st.image(dashboard, channels="BGR", width="stretch")
+
+            active_stat = lane_stats[active_idx]
+            if phase == "YELLOW":
+                st.warning(
+                    f"Lane {active_stat['lane_id']} is in its **{YELLOW_TIME}s YELLOW** "
+                    f"clearance phase before handing off to Lane {((active_idx + 1) % 4) + 1}."
+                )
+            elif active_stat["density"] < EARLY_STOP_DENSITY_THRESHOLD
