@@ -251,4 +251,105 @@ def main():
                     f"Lane {active_stat['lane_id']} is in its **{YELLOW_TIME}s YELLOW** "
                     f"clearance phase before handing off to Lane {((active_idx + 1) % 4) + 1}."
                 )
-            elif active_stat["density"] < EARLY_STOP_DENSITY_THRESHOLD
+            elif active_stat["density"] < EARLY_STOP_DENSITY_THRESHOLD:
+                st.info(
+                    f"Lane {active_stat['lane_id']} density (`{active_stat['density']:.1f}`) "
+                    f"is below `{EARLY_STOP_DENSITY_THRESHOLD}` — early-switch logic triggers "
+                    f"after the minimum `{MIN_GREEN_TIME}s` green window."
+                )
+            else:
+                st.success(
+                    f"Lane {active_stat['lane_id']} allocated **{active_stat['green_time']}s GREEN** "
+                    f"based on weighted density `{active_stat['density']:.1f}` "
+                    f"({active_stat['vehicles']} vehicles detected)."
+                )
+        else:
+            if os.path.exists("docs/demo.png"):
+                st.image(
+                    "docs/demo.png",
+                    caption="Sample output from local real-time run — click 'Analyze Live 4-Lane Snapshot' above to run live YOLOv8 inference.",
+                    width="stretch",
+                )
+
+        st.caption(
+            "For full-speed real-time video playback across all 4 feeds simultaneously, "
+            "run `python main.py` locally."
+        )
+
+    with tab_upload:
+        st.write(
+            "Upload any road or intersection photo to test YOLOv8 vehicle detection and "
+            "weighted green-time scoring live."
+        )
+        uploaded_file = st.file_uploader(
+            "Choose a road image (JPG or PNG)",
+            type=["jpg", "jpeg", "png"],
+        )
+        apply_roi = st.checkbox(
+            "Ignore top 20% horizon strip (recommended for elevated highway cameras)",
+            value=False,
+        )
+
+        if uploaded_file is not None:
+            file_bytes = np.frombuffer(uploaded_file.getvalue(), np.uint8)
+            image_bgr = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+
+            if image_bgr is None:
+                st.error("Could not decode that image. Try another JPG or PNG file.")
+            else:
+                with st.spinner("Running YOLOv8 vehicle detection..."):
+                    model = load_model(MODEL_PATH)
+                    annotated, score, count, breakdown = analyze_uploaded_image(
+                        image_bgr, model, apply_horizon_roi=apply_roi
+                    )
+
+                green_time = calculate_green_time(score)
+                m1, m2, m3 = st.columns(3)
+                m1.metric("Vehicles Detected", count)
+                m2.metric("Weighted Density", f"{score:.1f}")
+                m3.metric("Allocated Green Time", f"{green_time}s")
+
+                st.image(annotated, channels="BGR", width="stretch")
+
+                b1, b2, b3, b4 = st.columns(4)
+                b1.metric("Cars (1.0x)", breakdown["car"])
+                b2.metric("Motorcycles (0.8x)", breakdown["motorcycle"])
+                b3.metric("Buses (2.5x)", breakdown["bus"])
+                b4.metric("Trucks (2.5x)", breakdown["truck"])
+
+    with tab_logic:
+        st.subheader("Interactive Green-Time Calculator")
+        s1, s2, s3, s4 = st.columns(4)
+        n_cars = s1.slider("Cars (1.0x)", 0, 15, 5)
+        n_motos = s2.slider("Motorcycles (0.8x)", 0, 10, 1)
+        n_buses = s3.slider("Buses (2.5x)", 0, 6, 1)
+        n_trucks = s4.slider("Trucks (2.5x)", 0, 6, 0)
+
+        sim_density = round(
+            n_cars * 1.0 + n_motos * 0.8 + n_buses * 2.5 + n_trucks * 2.5, 1
+        )
+        sim_green = calculate_green_time(sim_density)
+        early_flag = (
+            "Triggers after 5s min green"
+            if sim_density < EARLY_STOP_DENSITY_THRESHOLD
+            else "Normal full green window"
+        )
+
+        r1, r2, r3 = st.columns(3)
+        r1.metric("Weighted Density", f"{sim_density:.1f}")
+        r2.metric("Allocated Green Time", f"{sim_green}s")
+        r3.metric("Early-Switch Rule", early_flag)
+
+        st.divider()
+        st.subheader("Reference Signal Phases")
+        img_col1, img_col2 = st.columns(2)
+        if os.path.exists("docs/demo.png"):
+            img_col1.image("docs/demo.png", caption="Green Phase Allocation", width="stretch")
+        if os.path.exists("docs/demo_yellow.png"):
+            img_col2.image(
+                "docs/demo_yellow.png", caption="3s Yellow Transition", width="stretch"
+            )
+
+
+if __name__ == "__main__":
+    main()
