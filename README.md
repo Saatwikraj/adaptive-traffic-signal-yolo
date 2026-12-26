@@ -3,13 +3,13 @@
 A 4-lane traffic signal simulation built with Python, YOLOv8 and OpenCV. Instead of fixed timers, it checks vehicle density on each lane and adjusts the green light duration in real time.
 
 ## Live Demo
-**[Launch 1-Click Live Web Demo](https://adaptive-traffic-signal-yolo.streamlit.app)** *(runs directly in your browser via Streamlit — no installation required)*
+**[Launch 1-Click Live Web Demo](https://adaptive-traffic-signal-yolo.streamlit.app)** *(interactive 4-lane analyzer, photo tester & timing simulator — no installation required)*
 
 https://github.com/user-attachments/assets/cffed0f5-3ece-4091-a11c-9916b3c23a9a
 
 ## Project Structure
 - `main.py`: main entry point with CLI options and live keyboard controls
-- `app.py`: Streamlit web interface for running the 1-click browser demo
+- `app.py`: Streamlit web app for the 1-click browser demo and road photo tester
 - `packages.txt`: Linux system dependencies for cloud OpenCV deployment
 - `src/config.py`: timing limits, vehicle weights, confidence thresholds and display settings
 - `src/lane_detector.py`: handles lane video capture, staggered YOLOv8 inference and HUD rendering
@@ -67,7 +67,7 @@ Optional custom arguments (for example, `yolov8s.pt` if you have a GPU):
 python main.py --model yolov8s.pt --videos assets/lane1.mp4 assets/lane2.mp4 assets/lane3.mp4 assets/lane4.mp4
 ```
 
-To launch the browser interface locally:
+To run the web interface locally:
 ```bash
 streamlit run app.py
 ```
